@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>HibouPay · Fluxo CDC Consignado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   TOKENS
+═══════════════════════════════════════════ */
+:root{
+  --blue:#0061f1;
+  --blue-dark:#0048c0;
+  --blue-light:#4d91ff;
+  --blue-xlight:#e8f0ff;
+
+  /* DARK theme (default) */
+  --bg:#08090f;
+  --bg2:#0f1018;
+  --bg3:#161825;
+  --surface:rgba(255,255,255,.04);
+  --surface2:rgba(255,255,255,.07);
+  --border:rgba(255,255,255,.08);
+  --border2:rgba(255,255,255,.14);
+  --text:#ffffff;
+  --text2:#a0a8be;
+  --text3:#5a6380;
+  --glow:rgba(0,97,241,.28);
+  --green:#00c47a;
+  --orange:#ff7a2f;
+  --red:#ff4d4d;
+  --mode:dark;
+
+  --radius:20px;
+  --radius-sm:12px;
+  --radius-xs:8px;
+  --shadow:0 2px 24px rgba(0,0,0,.4);
+}
+
+[data-theme="light"]{
+  --bg:#f5f7fc;
+  --bg2:#eef1f9;
+  --bg3:#e4e8f5;
+  --surface:rgba(255,255,255,.85);
+  --surface2:rgba(255,255,255,1);
+  --border:rgba(0,40,120,.1);
+  --border2:rgba(0,40,120,.18);
+  --text:#0a0e1f;
+  --text2:#4a5270;
+  --text3:#8890aa;
+  --glow:rgba(0,97,241,.12);
+  --shadow:0 2px 24px rgba(0,40,120,.1);
+  --mode:light;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  font-family:'DM Sans',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+  transition:background .4s,color .4s;
+}
+
+/* ── NOISE ── */
+body::after{
+  content:'';position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:1000;
+}
+
+/* ── GRID BG ── */
+.grid-bg{
+  position:fixed;inset:0;pointer-events:none;
+  background-image:
+    linear-gradient(var(--border) 1px,transparent 1px),
+    linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:56px 56px;
+  opacity:.6;
+  transition:opacity .4s;
+}
+
+/* ═══════════════════════════════════════════
+   PROGRESS + NAV
+═══════════════════════════════════════════ */
+.progress-bar{position:fixed;top:0;left:0;right:0;height:2px;z-index:200;background:transparent}
+.progress-fill{height:100%;background:var(--blue);width:0%;transition:width .08s}
+
+.top-bar{
+  position:fixed;top:12px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:6px;
+  background:var(--surface2);
+  border:1px solid var(--border2);
+  border-radius:100px;
+  padding:6px 8px;
+  backdrop-filter:blur(24px);
+  z-index:100;
+  box-shadow:var(--shadow);
+  transition:background .4s,border-color .4s;
+  max-width:calc(100vw - 32px);
+}
+.nav-item{
+  padding:6px 14px;border-radius:100px;
+  font-size:12px;font-weight:600;
+  color:var(--text2);
+  cursor:pointer;transition:all .2s;
+  white-space:nowrap;
+  border:none;background:none;
+  font-family:inherit;
+}
+.nav-item:hover{color:var(--text)}
+.nav-item.active{background:var(--blue);color:#fff}
+.nav-sep{width:1px;height:18px;background:var(--border2);flex-shrink:0}
+
+/* Theme toggle */
+.theme-btn{
+  width:34px;height:34px;border-radius:50%;
+  border:1px solid var(--border2);
+  background:var(--surface);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:15px;
+  transition:all .2s;flex-shrink:0;
+}
+.theme-btn:hover{background:var(--surface2);transform:rotate(20deg)}
+
+/* ═══════════════════════════════════════════
+   HERO
+═══════════════════════════════════════════ */
+.hero{
+  min-height:100svh;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  text-align:center;
+  padding:100px 24px 60px;
+  position:relative;overflow:hidden;
+}
+
+.orb{position:absolute;border-radius:50%;filter:blur(100px);pointer-events:none}
+.orb1{
+  width:700px;height:700px;
+  background:radial-gradient(circle,rgba(0,97,241,.22) 0%,transparent 70%);
+  top:-200px;left:50%;transform:translateX(-50%);
+  animation:orbPulse 10s ease-in-out infinite;
+}
+.orb2{
+  width:350px;height:350px;
+  background:radial-gradient(circle,rgba(0,196,122,.1) 0%,transparent 70%);
+  bottom:-80px;right:5%;
+  animation:orbPulse 10s ease-in-out infinite -5s;
+}
+@keyframes orbPulse{0%,100%{opacity:.7;transform:translateX(-50%) scale(1)}50%{opacity:1;transform:translateX(-50%) scale(1.06)}}
+.orb2{animation:orbPulse2 10s ease-in-out infinite -5s}
+@keyframes orbPulse2{0%,100%{opacity:.5;transform:scale(1)}50%{opacity:.8;transform:scale(1.1)}}
+
+[data-theme="light"] .orb1{background:radial-gradient(circle,rgba(0,97,241,.12) 0%,transparent 70%)}
+[data-theme="light"] .orb2{background:radial-gradient(circle,rgba(0,97,241,.07) 0%,transparent 70%)}
+
+.logo-wrap{margin-bottom:40px;opacity:0;animation:fadeUp .9s .2s forwards}
+
+/* ── LOGO SVG ── */
+.logo-svg{
+  width:220px;height:auto;display:block;
+  margin:0 auto;
+}
+.logo-svg .logo-paths{
+  fill:var(--text);
+}
+.footer-logo{
+  width:120px;height:auto;display:block;
+  margin:0 auto 14px;
+}
+.footer-logo .logo-paths{
+  fill:var(--text3);
+}
+
+
+.hero-logo{width:180px;height:auto}
+
+
+
+
+.badge{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(0,97,241,.12);
+  border:1px solid rgba(0,97,241,.3);
+  border-radius:100px;padding:6px 16px;
+  font-size:11px;font-weight:600;
+  color:var(--blue-light);letter-spacing:.1em;text-transform:uppercase;
+  margin-bottom:20px;
+  opacity:0;animation:fadeUp .9s .35s forwards;
+}
+[data-theme="light"] .badge{background:rgba(0,97,241,.08);border-color:rgba(0,97,241,.25);color:var(--blue-dark)}
+.badge-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+.hero h1{
+  font-size:clamp(32px,6vw,76px);
+  font-weight:900;letter-spacing:-.035em;line-height:1.04;
+  margin-bottom:18px;
+  opacity:0;animation:fadeUp .9s .45s forwards;
+}
+.hero h1 em{font-style:normal;color:var(--blue)}
+[data-theme="light"] .hero h1 em{color:var(--blue-dark)}
+
+.hero-sub{
+  font-size:clamp(14px,2vw,18px);
+  color:var(--text2);line-height:1.65;
+  max-width:520px;margin-bottom:40px;
+  opacity:0;animation:fadeUp .9s .55s forwards;
+}
+
+.hero-cta{
+  display:flex;gap:12px;flex-wrap:wrap;justify-content:center;
+  opacity:0;animation:fadeUp .9s .65s forwards;
+}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:13px 26px;border-radius:100px;
+  font-family:inherit;font-size:14px;font-weight:700;
+  cursor:pointer;transition:all .25s;border:none;text-decoration:none;
+}
+.btn-primary{background:var(--blue);color:#fff;box-shadow:0 0 32px var(--glow)}
+.btn-primary:hover{background:var(--blue-dark);transform:translateY(-2px);box-shadow:0 0 48px var(--glow)}
+.btn-ghost{background:var(--surface);color:var(--text);border:1px solid var(--border2)}
+.btn-ghost:hover{background:var(--surface2);transform:translateY(-2px)}
+
+.scroll-hint{
+  position:absolute;bottom:32px;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  color:var(--text3);font-size:10px;font-weight:600;
+  letter-spacing:.12em;text-transform:uppercase;
+  opacity:0;animation:fadeUp .9s 1.2s forwards;
+}
+.scroll-arr{
+  width:20px;height:20px;
+  border-right:2px solid var(--text3);border-bottom:2px solid var(--text3);
+  transform:rotate(45deg);
+  animation:bounce 2s ease-in-out infinite;
+}
+@keyframes bounce{0%,100%{transform:rotate(45deg) translateY(0)}50%{transform:rotate(45deg) translateY(5px)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+/* ═══════════════════════════════════════════
+   SECTION SHELL
+═══════════════════════════════════════════ */
+.section{max-width:1100px;margin:0 auto;padding:80px 20px}
+.sec-label{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:10px;font-weight:700;
+  color:var(--blue);letter-spacing:.14em;text-transform:uppercase;
+  margin-bottom:12px;
+}
+.sec-label::before{content:'';width:16px;height:2px;background:var(--blue);flex-shrink:0}
+[data-theme="light"] .sec-label{color:var(--blue-dark)}
+[data-theme="light"] .sec-label::before{background:var(--blue-dark)}
+.sec-title{
+  font-size:clamp(26px,4vw,46px);
+  font-weight:900;letter-spacing:-.03em;line-height:1.08;
+  margin-bottom:12px;
+}
+.sec-sub{font-size:15px;color:var(--text2);line-height:1.7;max-width:520px;margin-bottom:48px}
+
+/* ═══════════════════════════════════════════
+   ACTORS GRID
+═══════════════════════════════════════════ */
+.actors{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:64px}
+@media(max-width:600px){.actors{grid-template-columns:1fr;gap:12px}}
+
+.actor-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:28px 24px;
+  position:relative;overflow:hidden;
+  transition:all .3s;
+}
+.actor-card::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(0,97,241,.07) 0%,transparent 60%);
+  opacity:0;transition:opacity .3s;
+}
+.actor-card:hover{border-color:var(--border2);transform:translateY(-3px);box-shadow:var(--shadow)}
+.actor-card:hover::before{opacity:1}
+.actor-icon{font-size:28px;margin-bottom:16px}
+.actor-card h3{font-size:17px;font-weight:800;margin-bottom:6px}
+.actor-card p{font-size:13px;color:var(--text2);line-height:1.65}
+
+/* ═══════════════════════════════════════════
+   JORNADA ANIMADA
+═══════════════════════════════════════════ */
+.demo-box{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:28px;
+  padding:40px 32px;
+  text-align:center;
+  position:relative;overflow:hidden;
+  margin-bottom:80px;
+}
+@media(max-width:600px){.demo-box{padding:28px 16px}}
+
+.demo-box h3{font-size:20px;font-weight:800;margin-bottom:6px}
+.demo-box p{font-size:13px;color:var(--text2);margin-bottom:28px}
+
+/* speed control — ultra clean */
+.speed-wrap{
+  position:absolute;top:20px;right:20px;
+  display:flex;align-items:center;gap:6px;
+}
+.speed-label{font-size:10px;color:var(--text3);font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.speed-dots{display:flex;gap:4px}
+.speed-dot{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--border2);cursor:pointer;
+  transition:all .2s;border:none;padding:0;
+}
+.speed-dot.on{background:var(--blue)}
+.speed-dot:hover{transform:scale(1.3)}
+
+.demo-msg{
+  min-height:22px;font-size:14px;color:var(--text2);
+  margin-bottom:28px;transition:all .3s;font-weight:500;
+}
+.demo-msg.hi{color:var(--blue);font-weight:600}
+[data-theme="light"] .demo-msg.hi{color:var(--blue-dark)}
+
+/* nodes */
+.nodes-wrap{
+  display:flex;align-items:center;justify-content:center;
+  flex-wrap:nowrap;overflow-x:auto;
+  gap:0;padding-bottom:8px;
+  scrollbar-width:none;
+}
+.nodes-wrap::-webkit-scrollbar{display:none}
+
+.node{display:flex;flex-direction:column;align-items:center;flex-shrink:0}
+.node-circle{
+  width:52px;height:52px;border-radius:50%;
+  border:2px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;
+  background:var(--surface2);
+  transition:all .4s;
+  position:relative;
+}
+.node-circle.done{background:var(--blue);border-color:var(--blue);box-shadow:0 0 20px var(--glow)}
+.node-circle.active{
+  background:rgba(0,97,241,.15);
+  border-color:var(--blue-light);
+  animation:nodePulse 1.2s ease-in-out infinite;
+}
+@keyframes nodePulse{0%,100%{box-shadow:0 0 0 0 var(--glow)}50%{box-shadow:0 0 0 10px transparent}}
+.node-lbl{font-size:9px;font-weight:600;color:var(--text3);margin-top:8px;text-align:center;max-width:56px;line-height:1.3}
+
+.conn{width:28px;height:2px;background:var(--border2);flex-shrink:0;margin-bottom:28px;position:relative;overflow:hidden}
+.conn::after{
+  content:'';position:absolute;top:0;left:-100%;
+  width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,var(--blue),transparent);
+  opacity:0;
+}
+.conn.flow::after{opacity:1;animation:connFlow .6s ease-in-out forwards}
+@keyframes connFlow{from{left:-100%}to{left:100%}}
+
+.demo-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:24px}
+.dbtn{
+  padding:9px 20px;border-radius:100px;
+  font-family:inherit;font-size:12px;font-weight:700;
+  cursor:pointer;transition:all .2s;border:1px solid;
+}
+.dbtn-play{background:var(--blue);color:#fff;border-color:var(--blue)}
+.dbtn-play:hover{background:var(--blue-dark)}
+.dbtn-play:disabled{opacity:.5;cursor:not-allowed}
+.dbtn-reset{background:transparent;color:var(--text2);border-color:var(--border2)}
+.dbtn-reset:hover{color:var(--text);border-color:var(--border2)}
+
+/* ═══════════════════════════════════════════
+   FLOW STEPS (expandable)
+═══════════════════════════════════════════ */
+.legend{
+  display:flex;flex-wrap:wrap;gap:12px;
+  padding:14px 18px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  margin-bottom:28px;
+}
+.leg{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);font-weight:500}
+.leg-dot{width:8px;height:8px;border-radius:50%}
+
+.flow-list{display:flex;flex-direction:column;gap:0}
+
+.fstep{display:grid;grid-template-columns:64px 1fr;gap:0 20px}
+@media(max-width:480px){.fstep{grid-template-columns:48px 1fr;gap:0 12px}}
+
+.fstep-left{display:flex;flex-direction:column;align-items:center}
+.fstep-num{
+  width:44px;height:44px;border-radius:50%;
+  border:2px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:800;color:var(--text2);
+  background:var(--surface);
+  position:relative;z-index:2;
+  transition:all .3s;cursor:pointer;flex-shrink:0;
+}
+.fstep.open .fstep-num{
+  background:var(--blue);border-color:var(--blue);
+  color:#fff;box-shadow:0 0 20px var(--glow);
+}
+.fstep-line{width:2px;flex:1;min-height:28px;background:linear-gradient(to bottom,var(--border2),transparent);margin:4px 0}
+.fstep:last-child .fstep-line{display:none}
+
+.fstep-right{padding-bottom:20px}
+.fcard{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  overflow:hidden;
+  transition:all .3s;cursor:pointer;
+}
+.fcard:hover,.fstep.open .fcard{border-color:rgba(0,97,241,.35);background:rgba(0,97,241,.04)}
+[data-theme="light"] .fcard:hover,[data-theme="light"] .fstep.open .fcard{background:rgba(0,97,241,.04)}
+
+.fcard-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 22px;gap:12px;
+}
+.fcard-left{display:flex;align-items:center;gap:14px}
+.fcard-icon{
+  width:42px;height:42px;border-radius:12px;
+  background:rgba(0,97,241,.12);
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;flex-shrink:0;
+}
+.fcard-title{font-size:16px;font-weight:800}
+.fcard-sub{font-size:12px;color:var(--text2);margin-top:2px}
+.fcard-toggle{
+  width:26px;height:26px;border-radius:50%;
+  border:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;color:var(--text3);
+  transition:all .3s;flex-shrink:0;
+  background:none;cursor:pointer;
+  font-family:inherit;
+}
+.fstep.open .fcard-toggle{background:var(--blue);border-color:var(--blue);color:#fff;transform:rotate(180deg)}
+
+.fbody{max-height:0;overflow:hidden;transition:max-height .55s cubic-bezier(.4,0,.2,1)}
+.fstep.open .fbody{max-height:1600px}
+.finner{padding:0 22px 22px;border-top:1px solid var(--border)}
+
+/* pills */
+.pill-section{margin:16px 0 0}
+.pill-lbl{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);margin-bottom:10px}
+[data-theme="light"] .pill-lbl{color:var(--blue-dark)}
+.pills{display:flex;flex-wrap:wrap;gap:7px}
+.pill{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:5px 12px;border-radius:100px;
+  font-size:12px;font-weight:600;border:1px solid;
+  position:relative;cursor:default;
+  transition:transform .15s;
+}
+.pill:hover{transform:translateY(-1px)}
+.pill:hover .ptip{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+.pill.req{background:rgba(0,97,241,.1);border-color:rgba(0,97,241,.3);color:var(--blue-light)}
+.pill.auto{background:rgba(0,196,122,.08);border-color:rgba(0,196,122,.25);color:#3dd49a}
+.pill.calc{background:rgba(255,122,47,.08);border-color:rgba(255,122,47,.25);color:#ff9960}
+.pill.opt{background:var(--surface2);border-color:var(--border2);color:var(--text3)}
+[data-theme="light"] .pill.req{color:var(--blue-dark);background:rgba(0,97,241,.08)}
+[data-theme="light"] .pill.auto{color:#007a4d}
+[data-theme="light"] .pill.calc{color:#c04a00}
+
+.pdot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.pill.req .pdot{background:var(--blue-light)}
+.pill.auto .pdot{background:#3dd49a}
+.pill.calc .pdot{background:#ff9960}
+.pill.opt .pdot{background:var(--text3)}
+
+.ptip{
+  position:absolute;bottom:calc(100% + 7px);left:50%;
+  transform:translateX(-50%) translateY(4px);
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:10px;padding:9px 13px;
+  font-size:11px;color:var(--text);
+  white-space:normal;max-width:200px;text-align:center;
+  opacity:0;pointer-events:none;transition:all .2s;
+  z-index:50;box-shadow:var(--shadow);line-height:1.5;
+}
+.ptip::after{
+  content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:5px solid transparent;border-top-color:var(--bg3);
+}
+
+/* detail table */
+.dtable{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-sm);margin-top:14px;overflow:hidden;
+}
+.dtable-head{
+  padding:11px 16px;
+  background:rgba(0,97,241,.07);
+  font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--blue);border-bottom:1px solid var(--border);
+}
+[data-theme="light"] .dtable-head{color:var(--blue-dark);background:rgba(0,97,241,.06)}
+.drow{
+  display:grid;grid-template-columns:1fr 1fr auto;
+  gap:8px;padding:10px 16px;
+  border-bottom:1px solid var(--border);font-size:12px;
+  align-items:start;
+}
+.drow:last-child{border:none}
+.dkey{font-family:'DM Mono',monospace;font-size:11px;color:var(--text2)}
+.dval{color:var(--text);line-height:1.45}
+.dbadge{
+  padding:2px 8px;border-radius:100px;
+  font-size:9px;font-weight:700;white-space:nowrap;
+  letter-spacing:.05em;text-transform:uppercase;
+}
+.dbadge.req{background:rgba(0,97,241,.15);color:var(--blue-light)}
+.dbadge.auto{background:rgba(0,196,122,.12);color:#3dd49a}
+.dbadge.opt{background:var(--surface2);color:var(--text3)}
+[data-theme="light"] .dbadge.req{color:var(--blue-dark)}
+
+.note{
+  margin-top:12px;padding:12px 16px;
+  border-radius:var(--radius-xs);
+  font-size:12px;line-height:1.6;
+}
+.note.blue{background:rgba(0,97,241,.07);border:1px solid rgba(0,97,241,.18);color:var(--text2)}
+.note.green{background:rgba(0,196,122,.07);border:1px solid rgba(0,196,122,.2);color:var(--text2)}
+.note.orange{background:rgba(255,122,47,.07);border:1px solid rgba(255,122,47,.2);color:var(--text2)}
+.note strong{color:var(--text)}
+
+/* ═══════════════════════════════════════════
+   SPLIT SECTION
+═══════════════════════════════════════════ */
+.split-hero{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:28px;padding:48px 40px;
+  position:relative;overflow:hidden;margin-bottom:40px;
+}
+@media(max-width:600px){.split-hero{padding:28px 20px}}
+.split-hero::before{
+  content:'';position:absolute;top:-120px;right:-120px;
+  width:350px;height:350px;
+  background:radial-gradient(circle,var(--glow) 0%,transparent 70%);
+  pointer-events:none;
+}
+
+.split-title{font-size:clamp(20px,3.5vw,36px);font-weight:900;letter-spacing:-.025em;margin-bottom:10px}
+.split-intro{font-size:14px;color:var(--text2);line-height:1.7;max-width:540px;margin-bottom:36px}
+
+.split-diagram{
+  display:grid;grid-template-columns:1fr auto 1fr;
+  gap:20px;align-items:center;
+}
+@media(max-width:560px){.split-diagram{grid-template-columns:1fr;gap:12px}}
+.split-box{
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:var(--radius);padding:22px 20px;text-align:center;
+}
+.split-box.src{border-color:rgba(0,97,241,.4);background:rgba(0,97,241,.06)}
+.split-box.dst-lojista{border-color:rgba(255,122,47,.35);background:rgba(255,122,47,.06)}
+.split-box.dst-hibou{border-color:rgba(0,97,241,.25);background:rgba(0,97,241,.04)}
+.split-amount{font-size:28px;font-weight:900;margin-bottom:3px}
+.split-box.src .split-amount{color:var(--blue-light)}
+[data-theme="light"] .split-box.src .split-amount{color:var(--blue-dark)}
+.split-box.dst-lojista .split-amount{color:#ff9960}
+.split-box.dst-hibou .split-amount{color:var(--blue-light)}
+[data-theme="light"] .split-box.dst-hibou .split-amount{color:var(--blue-dark)}
+.split-name{font-size:13px;font-weight:700;margin-bottom:6px}
+.split-desc{font-size:11px;color:var(--text2);line-height:1.5}
+
+.split-mid{display:flex;flex-direction:column;align-items:center;gap:4px}
+.split-mid-icon{font-size:24px}
+.split-mid-lbl{font-size:9px;font-weight:700;color:var(--blue);letter-spacing:.1em;text-transform:uppercase}
+.split-dst-stack{display:flex;flex-direction:column;gap:12px}
+
+.split-3points{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:32px;
+}
+@media(max-width:600px){.split-3points{grid-template-columns:1fr;gap:10px}}
+.sp3{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:18px 16px;
+}
+.sp3-num{font-size:22px;font-weight:900;color:var(--blue);margin-bottom:6px}
+[data-theme="light"] .sp3-num{color:var(--blue-dark)}
+.sp3 strong{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+.sp3 span{font-size:12px;color:var(--text2);line-height:1.55}
+
+/* ═══════════════════════════════════════════
+   SELLER Q&A
+═══════════════════════════════════════════ */
+.qa-list{display:flex;flex-direction:column;gap:10px;margin-top:28px}
+.qa-item{
+  display:flex;align-items:flex-start;gap:14px;
+  padding:16px 18px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-sm);transition:all .2s;
+}
+.qa-item:hover{border-color:var(--border2);transform:translateX(3px)}
+.qa-ic{
+  width:28px;height:28px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:800;flex-shrink:0;margin-top:1px;
+}
+.qa-ic.yes{background:rgba(0,196,122,.15);color:#3dd49a}
+.qa-ic.once{background:rgba(0,97,241,.12);color:var(--blue-light)}
+[data-theme="light"] .qa-ic.once{color:var(--blue-dark)}
+.qa-ic.no{background:rgba(255,77,77,.1);color:#ff7070}
+.qa-txt strong{display:block;font-size:14px;font-weight:700;margin-bottom:3px}
+.qa-txt span{font-size:12px;color:var(--text2);line-height:1.6}
+
+/* ═══════════════════════════════════════════
+   CALLBACKS
+═══════════════════════════════════════════ */
+.cb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.cb-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:15px 18px;transition:all .2s;
+}
+.cb-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.cb-id{font-family:'DM Mono',monospace;font-size:11px;color:var(--text3);margin-bottom:3px}
+.cb-status{font-size:14px;font-weight:800;margin-bottom:5px}
+.cb-desc{font-size:11px;color:var(--text2);line-height:1.5}
+.cb-card.action{border-color:rgba(0,97,241,.35);background:rgba(0,97,241,.06)}
+.cb-card.action .cb-status{color:var(--blue-light)}
+[data-theme="light"] .cb-card.action .cb-status{color:var(--blue-dark)}
+.cb-card.warn{border-color:rgba(255,122,47,.3);background:rgba(255,122,47,.05)}
+.cb-card.warn .cb-status{color:#ff9960}
+.cb-card.err{border-color:rgba(255,77,77,.25);background:rgba(255,77,77,.04)}
+.cb-card.err .cb-status{color:#ff7070}
+.cb-card.ok{border-color:rgba(0,196,122,.2);background:rgba(0,196,122,.04)}
+.cb-card.ok .cb-status{color:#3dd49a}
+.cb-act{
+  display:inline-block;margin-top:7px;
+  padding:3px 9px;border-radius:100px;
+  font-size:10px;font-weight:700;
+  background:rgba(0,97,241,.15);color:var(--blue-light);
+}
+[data-theme="light"] .cb-act{color:var(--blue-dark);background:rgba(0,97,241,.1)}
+
+/* ═══════════════════════════════════════════
+   FOOTER
+═══════════════════════════════════════════ */
+footer{
+  text-align:center;padding:48px 24px;
+  border-top:1px solid var(--border);
+  color:var(--text3);font-size:12px;
+  transition:border-color .4s;
+}
+footer strong{color:var(--blue)}
+[data-theme="light"] footer strong{color:var(--blue-dark)}
+
+/* ═══════════════════════════════════════════
+   REVEAL
+═══════════════════════════════════════════ */
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s,transform .7s}
+.reveal.visible{opacity:1;transform:translateY(0)}
+
+/* ═══════════════════════════════════════════
+   MOBILE EXTRAS
+═══════════════════════════════════════════ */
+@media(max-width:640px){
+  .top-bar .nav-item:not(.active){display:none}
+  .top-bar{padding:4px 6px}
+  .drow{grid-template-columns:1fr 1fr;gap:4px}
+  .drow .dbadge{display:none}
+  .split-diagram{grid-template-columns:1fr}
+  .split-mid{flex-direction:row;justify-content:center}
+}
+
+/* ═══ VTEX SECTION ═══ */
+.vtex-section{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:28px;
+  padding:40px 36px;
+  margin-bottom:64px;
+  position:relative;
+  overflow:hidden;
+}
+.vtex-section::before{
+  content:'';
+  position:absolute;top:-80px;right:-80px;
+  width:280px;height:280px;
+  background:radial-gradient(circle,rgba(0,97,241,.1) 0%,transparent 70%);
+  pointer-events:none;
+}
+@media(max-width:600px){.vtex-section{padding:24px 18px}}
+
+.vtex-header{
+  display:flex;align-items:center;
+  justify-content:space-between;flex-wrap:wrap;
+  gap:12px;margin-bottom:32px;
+}
+.vtex-badge{display:flex;align-items:center;gap:12px}
+.vtex-logo-svg{
+  width:72px;height:auto;
+  color:var(--text);
+}
+.vtex-badge-tag{
+  font-size:10px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;
+  color:var(--blue);
+  background:rgba(0,97,241,.1);
+  border:1px solid rgba(0,97,241,.25);
+  border-radius:100px;padding:4px 12px;
+}
+[data-theme="light"] .vtex-badge-tag{color:var(--blue-dark)}
+
+.vtex-store-pill{
+  display:inline-flex;align-items:center;gap:7px;
+  font-size:12px;font-weight:600;color:var(--text2);
+  background:var(--surface2);
+  border:1px solid var(--border2);
+  border-radius:100px;padding:7px 14px;
+}
+.vtex-store-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--green);
+  animation:blink 2s ease-in-out infinite;
+}
+
+.vtex-grid{
+  display:grid;
+  grid-template-columns:1.4fr 1fr 1fr;
+  gap:14px;margin-bottom:32px;
+}
+@media(max-width:700px){.vtex-grid{grid-template-columns:1fr}}
+
+.vtex-card{
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:22px 20px;
+  transition:all .25s;
+}
+.vtex-card:hover{border-color:rgba(0,97,241,.3);transform:translateY(-3px)}
+.vtex-card-main{
+  border-color:rgba(0,97,241,.25);
+  background:rgba(0,97,241,.05);
+}
+.vtex-card-icon{font-size:24px;margin-bottom:12px}
+.vtex-card h3{font-size:14px;font-weight:800;margin-bottom:7px}
+.vtex-card p{font-size:12px;color:var(--text2);line-height:1.65}
+.vtex-card p strong{color:var(--text)}
+
+/* roadmap */
+.vtex-roadmap{
+  display:flex;align-items:center;gap:0;
+  flex-wrap:wrap;gap:0;
+  padding:20px 24px;
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  overflow-x:auto;
+}
+@media(max-width:600px){
+  .vtex-roadmap{flex-direction:column;align-items:flex-start;gap:12px}
+  .vtex-roadmap-line{width:2px;height:16px;margin:0 0 0 6px}
+}
+.vtex-roadmap-now,.vtex-roadmap-future{
+  display:flex;align-items:center;gap:10px;
+  flex-shrink:0;padding:4px 0;
+}
+.vtex-roadmap-line{
+  flex:1;min-width:24px;height:1px;
+  background:linear-gradient(90deg,var(--border2),var(--border));
+  margin:0 16px;
+}
+.vtex-rm-dot{
+  width:10px;height:10px;border-radius:50%;
+  background:var(--border2);flex-shrink:0;
+  border:2px solid var(--border2);
+}
+.vtex-rm-dot.active{
+  background:var(--blue);
+  border-color:var(--blue);
+  box-shadow:0 0 10px var(--glow);
+}
+.vtex-rm-label{
+  font-size:9px;font-weight:700;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--text3);
+  margin-bottom:2px;
+}
+.vtex-roadmap-now .vtex-rm-label{color:var(--blue)}
+[data-theme="light"] .vtex-roadmap-now .vtex-rm-label{color:var(--blue-dark)}
+.vtex-rm-text{
+  font-size:12px;font-weight:600;color:var(--text);
+}
+.vtex-roadmap-future .vtex-rm-text{color:var(--text2)}
+
+
+/* ═══ VTEX INLINE TAGS (inside flow steps) ═══ */
+.vtex-inline-tag{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:12px 14px;
+  background:rgba(0,97,241,.05);
+  border:1px solid rgba(0,97,241,.18);
+  border-radius:var(--radius-xs);
+  font-size:12px;color:var(--text2);line-height:1.6;
+  margin-top:12px;
+}
+.vtex-inline-tag strong{color:var(--text)}
+.vtex-inline-tag code{
+  font-family:'DM Mono',monospace;font-size:11px;
+  background:rgba(255,255,255,.08);
+  padding:1px 5px;border-radius:4px;
+}
+[data-theme="light"] .vtex-inline-tag code{background:rgba(0,0,0,.06)}
+.vtx-chip{
+  display:inline-flex;align-items:center;
+  padding:3px 9px;border-radius:100px;
+  font-size:10px;font-weight:700;
+  letter-spacing:.06em;white-space:nowrap;
+  background:rgba(0,97,241,.15);
+  color:var(--blue-light);flex-shrink:0;
+}
+[data-theme="light"] .vtx-chip{color:var(--blue-dark);background:rgba(0,97,241,.1)}
+
+</style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+
+<!-- PROGRESS -->
+<div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+
+<!-- TOP BAR -->
+<nav class="top-bar" id="topBar">
+  <button class="nav-item active" onclick="scrollTo('hero')">Início</button>
+  <button class="nav-item" onclick="scrollTo('atores')">Atores</button>
+  <button class="nav-item" onclick="scrollTo('vtex')">VTEX</button>
+  <button class="nav-item" onclick="scrollTo('fluxo')">Fluxo</button>
+  <button class="nav-item" onclick="scrollTo('split')">Split</button>
+  <button class="nav-item" onclick="scrollTo('seller')">Seller</button>
+  <button class="nav-item" onclick="scrollTo('callbacks')">Status</button>
+  <div class="nav-sep"></div>
+  <button class="theme-btn" onclick="toggleTheme()" id="themeBtn" title="Alternar tema">🌙</button>
+</nav>
+
+<!-- ═══ HERO ═══ -->
+<section class="hero" id="hero">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+
+    <div class="logo-wrap">
+    <svg class="hero-logo logo-svg" viewBox="120 270 1180 400" xmlns="http://www.w3.org/2000/svg" aria-label="HibouPay">
+  <!-- All text paths: color controlled by CSS (dark=white, light=black) -->
+  <g transform="translate(0,853) scale(0.1,-0.1)" class="logo-paths">
+    <path d="M1820 5025 c0 -283 1 -515 3 -515 2 0 39 20 83 45 111 64 212 104 339 135 l110 27 3 379 c1 208 0 394 -3 412 l-6 32 -264 0 -265 0 0 -515z"/>
+    <path d="M3080 5116 l0 -423 93 -17 c189 -33 213 -36 324 -36 l113 0 0 450 0 450 -265 0 -265 0 0 -424z"/>
+    <path d="M4345 5043 c-39 -10 -75 -44 -86 -83 -15 -48 -6 -81 30 -123 27 -29 34 -32 89 -32 50 0 65 4 86 24 65 62 52 162 -28 200 -43 21 -54 23 -91 14z"/>
+    <path d="M4680 4430 l0 -570 94 0 c101 0 106 3 106 57 l0 25 33 -24 c91 -70 188 -95 304 -77 132 20 220 84 279 203 32 65 36 85 41 172 9 164 -20 260 -104 354 -28 32 -69 62 -111 82 -63 31 -73 33 -172 33 -118 -1 -167 -16 -234 -75 l-36 -32 0 211 0 211 -100 0 -100 0 0 -570z m529 66 c79 -41 121 -122 121 -233 0 -95 -29 -166 -84 -208 -112 -85 -282 -52 -344 66 -20 39 -23 56 -20 144 2 77 8 109 23 139 24 44 87 94 136 107 44 10 133 3 168 -15z"/>
+    <path d="M7875 4948 c-3 -7 -4 -256 -3 -553 l3 -540 108 -3 107 -3 0 161 0 160 129 0 c304 0 448 56 525 205 30 58 31 65 31 185 0 116 -2 129 -27 181 -58 118 -172 188 -338 208 -124 16 -529 15 -535 -1z m570 -192 c84 -36 115 -88 115 -191 0 -81 -25 -135 -78 -170 -53 -35 -120 -46 -262 -43 l-125 3 -3 200 c-1 110 0 206 3 213 8 22 295 12 350 -12z"/>
+    <path d="M5935 4676 c-242 -59 -372 -287 -307 -536 35 -132 127 -228 265 -278 62 -23 87 -26 177 -25 197 1 325 76 402 233 28 56 33 78 36 161 8 184 -60 315 -210 403 -90 52 -246 71 -363 42z m230 -185 c89 -41 138 -124 138 -234 0 -55 -5 -78 -29 -124 -41 -80 -100 -116 -199 -121 -62 -4 -79 0 -123 22 -64 32 -107 89 -123 160 -38 171 68 316 231 316 42 0 79 -7 105 -19z"/>
+    <path d="M9116 4664 c-62 -15 -166 -62 -205 -93 l-24 -19 53 -61 c48 -55 55 -60 69 -47 9 8 43 27 76 42 86 40 211 45 274 12 59 -30 83 -65 89 -127 2 -28 3 -51 1 -51 -2 0 -36 7 -74 15 -88 19 -244 19 -313 1 -139 -37 -212 -123 -212 -249 1 -106 50 -178 157 -228 40 -19 66 -23 158 -23 126 -1 196 17 257 65 l37 29 3 -38 3 -37 98 -3 98 -3 -3 298 c-3 290 -4 299 -26 343 -32 61 -77 107 -136 137 -99 50 -260 66 -380 37z m283 -461 l51 -16 0 -62 c0 -54 -3 -64 -27 -87 -46 -42 -94 -61 -170 -66 -60 -4 -79 -1 -118 18 -99 48 -101 160 -3 209 55 27 190 29 267 4z"/>
+    <path d="M4278 4268 c-2 -222 -2 -405 -1 -408 0 -3 46 -4 102 -2 l101 3 0 405 0 404 -100 0 -100 0 -2 -402z"/>
+    <path d="M6610 4412 c0 -144 5 -284 11 -317 22 -118 72 -184 179 -234 47 -22 68 -26 150 -26 105 1 158 18 230 75 42 33 48 36 47 18 0 -7 1 -27 1 -44 l2 -31 93 1 92 2 3 407 2 407 -104 0 -105 0 -3 -274 c-3 -260 -4 -276 -24 -303 -52 -70 -146 -102 -233 -79 -59 15 -85 36 -112 88 -17 34 -19 62 -19 303 l0 265 -105 0 -105 0 0 -258z"/>
+    <path d="M9696 4633 c-3 -3 78 -171 180 -374 101 -203 184 -373 184 -379 0 -6 -23 -65 -51 -133 -28 -67 -60 -143 -70 -169 l-19 -48 108 0 107 0 49 123 c27 67 66 163 87 212 21 50 88 214 150 365 62 151 123 300 136 330 12 30 23 60 23 65 0 9 -207 11 -215 3 -2 -2 -40 -100 -84 -218 -45 -118 -90 -234 -100 -258 l-18 -43 -122 258 c-68 142 -128 261 -135 266 -12 8 -202 8 -210 0z"/>
+    <path d="M2242 4195 c-141 -48 -255 -117 -354 -215 l-68 -66 0 -272 0 -272 268 2 267 3 2 423 3 422 -23 0 c-12 0 -55 -12 -95 -25z"/>
+    <path d="M3080 3791 l0 -421 265 0 265 0 0 416 0 416 -22 -6 c-73 -22 -322 -16 -475 11 l-33 5 0 -421z"/>
+  </g>
+  <!-- Blue wave — calibrated to brand book position -->
+  <path class="logo-wave"
+    d="M 172 415 C 185 415 188 385 198 385 C 208 385 212 435 260 435 C 300 435 305 385 322 385 C 340 385 345 415 470 415"
+    stroke="#0061f1" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>
+  </div>
+
+  <div class="badge"><div class="badge-dot"></div>CDC · Consignado Privado · BMP</div>
+  <h1>Crédito na folha,<br><em>compra na hora</em></h1>
+  <p class="hero-sub">Entenda cada etapa do fluxo — da autorização LGPD até o dinheiro na conta do lojista via split automático.</p>
+
+  <div class="hero-cta">
+    <button class="btn btn-primary" onclick="scrollTo('fluxo')">▶ Ver o fluxo</button>
+    <button class="btn btn-ghost" onclick="scrollTo('split')">💸 Como o Split funciona</button>
+  </div>
+
+  <div class="scroll-hint"><span>Explorar</span><div class="scroll-arr"></div></div>
+</section>
+
+<!-- ═══ ATORES ═══ -->
+<div id="atores">
+<div class="section">
+  <div class="reveal">
+    <div class="sec-label">Quem são os atores</div>
+    <h2 class="sec-title">Uma jornada,<br>quatro peças</h2>
+    <p class="sec-sub">O CDC Consignado conecta o trabalhador CLT à loja, com crédito aprovado em folha e desembolso imediato para o seller.</p>
+  </div>
+  <div class="actors reveal">
+    <div class="actor-card">
+      <div class="actor-icon">👤</div>
+      <h3>Trabalhador CLT</h3>
+      <p>Parcela a compra com desconto direto em folha. Sem cartão, sem análise de score — o crédito é garantido pelo vínculo empregatício.</p>
+    </div>
+    <div class="actor-card">
+      <div class="actor-icon">🦉</div>
+      <h3>HibouPay</h3>
+      <p>Parceiro/originador. Conecta o checkout VTEX à BMP, coleta os dados, gerencia o fluxo e configura o split de pagamento para o lojista.</p>
+    </div>
+    <div class="actor-card">
+      <div class="actor-icon">🏦</div>
+      <h3>BMP + Fundo (Titan)</h3>
+      <p>A BMP é a bancarizadora: parametriza, aprova e executa o crédito. No final da operação, faz a cessão para o fundo (ex: Titan), que compra os recebíveis.</p>
+    </div>
+  </div>
+
+  
+  <!-- ═══ VTEX SECTION ═══ -->
+  <div class="vtex-section reveal" id="vtex">
+    <div class="vtex-header">
+      <div class="vtex-badge">
+        <svg class="vtex-logo-svg" viewBox="0 0 120 40" xmlns="http://www.w3.org/2000/svg">
+          <text x="0" y="32" font-family="DM Sans,sans-serif" font-weight="900" font-size="36" fill="currentColor">VTEX</text>
+        </svg>
+        <div class="vtex-badge-tag">Plataforma atual</div>
+      </div>
+      <div class="vtex-store-pill">
+        <span class="vtex-store-dot"></span>
+        Disponível na VTEX App Store
+      </div>
+    </div>
+
+    <div class="vtex-grid">
+      <div class="vtex-card vtex-card-main">
+        <div class="vtex-card-icon">🛒</div>
+        <h3>Payment Provider nativo</h3>
+        <p>A HibouPay opera como um Payment Provider dentro do checkout VTEX. O consumidor seleciona <strong>HibouPay</strong> como forma de pagamento — sem sair da loja, sem app externo.</p>
+      </div>
+      <div class="vtex-card">
+        <div class="vtex-card-icon">⚡</div>
+        <h3>Dados automáticos do orderForm</h3>
+        <p>CPF, e-mail, endereço de entrega e valor total chegam automaticamente do checkout VTEX. O trabalhador não precisa redigitar nada que já informou na compra.</p>
+      </div>
+      <div class="vtex-card">
+        <div class="vtex-card-icon">✅</div>
+        <h3>Confirmação no VTEX Gateway</h3>
+        <p>Após o crédito ser aprovado e o Split executado, a HibouPay confirma o pagamento de volta ao VTEX Gateway. O pedido é aprovado automaticamente na plataforma.</p>
+      </div>
+    </div>
+
+    <div class="vtex-roadmap">
+      <div class="vtex-roadmap-now">
+        <div class="vtex-rm-dot active"></div>
+        <div>
+          <div class="vtex-rm-label">Hoje</div>
+          <div class="vtex-rm-text">VTEX</div>
+        </div>
+      </div>
+      <div class="vtex-roadmap-line"></div>
+      <div class="vtex-roadmap-future">
+        <div class="vtex-rm-dot"></div>
+        <div>
+          <div class="vtex-rm-label">Em breve</div>
+          <div class="vtex-rm-text">Nuvemshop · Shopify · E-commerces próprios · Enterprise</div>
+        </div>
+      </div>
+      <div class="vtex-roadmap-line"></div>
+      <div class="vtex-roadmap-future">
+        <div class="vtex-rm-dot"></div>
+        <div>
+          <div class="vtex-rm-label">Futuro</div>
+          <div class="vtex-rm-text">TikTok Shop · Marketplaces · Offline · Multi-crédito</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- JORNADA ANIMADA -->
+  <div class="demo-box reveal">
+    <div class="speed-wrap">
+      <span class="speed-label">Velocidade</span>
+      <div class="speed-dots" id="speedDots">
+        <button class="speed-dot" onclick="setSpeed(0)" title="Lenta"></button>
+        <button class="speed-dot on" onclick="setSpeed(1)" title="Normal"></button>
+        <button class="speed-dot" onclick="setSpeed(2)" title="Rápida"></button>
+      </div>
+    </div>
+
+    <h3>Jornada do Crédito</h3>
+    <p>Simule o fluxo completo de ponta a ponta</p>
+
+    <div class="demo-msg" id="dMsg">Pronto para simular</div>
+
+    <div class="nodes-wrap" id="nodesWrap">
+      <div class="node"><div class="node-circle" id="n0">📋</div><div class="node-lbl">Termo LGPD</div></div>
+      <div class="conn" id="c0"></div>
+      <div class="node"><div class="node-circle" id="n1">🔗</div><div class="node-lbl">Consulta Vínculo</div></div>
+      <div class="conn" id="c1"></div>
+      <div class="node"><div class="node-circle" id="n2">📊</div><div class="node-lbl">Simulação</div></div>
+      <div class="conn" id="c2"></div>
+      <div class="node"><div class="node-circle" id="n3">🧾</div><div class="node-lbl">Onboarding</div></div>
+      <div class="conn" id="c3"></div>
+      <div class="node"><div class="node-circle" id="n4">📝</div><div class="node-lbl">Contratação</div></div>
+      <div class="conn" id="c4"></div>
+      <div class="node"><div class="node-circle" id="n5">✍️</div><div class="node-lbl">Assinatura CCB</div></div>
+      <div class="conn" id="c5"></div>
+      <div class="node"><div class="node-circle" id="n6">💸</div><div class="node-lbl">Split</div></div>
+      <div class="conn" id="c6"></div>
+      <div class="node"><div class="node-circle" id="n7">✅</div><div class="node-lbl">Lojista pago</div></div>
+    </div>
+
+    <div class="demo-btns">
+      <button class="dbtn dbtn-play" id="dPlay" onclick="playDemo()">▶ Iniciar simulação</button>
+      <button class="dbtn dbtn-reset" onclick="resetDemo()">↺ Reiniciar</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ FLUXO ═══ -->
+<div id="fluxo">
+<div class="section">
+  <div class="reveal">
+    <div class="sec-label">Passo a passo</div>
+    <h2 class="sec-title">Fluxo completo<br>em detalhe</h2>
+    <p class="sec-sub">Clique em cada etapa para expandir os dados necessários e entender de onde cada informação vem.</p>
+    <div class="legend">
+      <div class="leg"><div class="leg-dot" style="background:var(--blue-light)"></div>Obrigatório (usuário)</div>
+      <div class="leg"><div class="leg-dot" style="background:#3dd49a"></div>Automático (sistema)</div>
+      <div class="leg"><div class="leg-dot" style="background:#ff9960"></div>Calculado (API)</div>
+      <div class="leg"><div class="leg-dot" style="background:var(--text3)"></div>Opcional</div>
+    </div>
+  </div>
+
+  <div class="flow-list reveal">
+
+    <!-- 0 AUTH -->
+    <div class="fstep" onclick="toggleStep(this)">
+      <div class="fstep-left"><div class="fstep-num">0</div><div class="fstep-line"></div></div>
+      <div class="fstep-right">
+        <div class="fcard">
+          <div class="fcard-head">
+            <div class="fcard-left">
+              <div class="fcard-icon">🔐</div>
+              <div><div class="fcard-title">Autenticação BMP</div><div class="fcard-sub">OAuth 2.0 · Pré-requisito</div></div>
+            </div>
+            <button class="fcard-toggle">▼</button>
+          </div>
+          <div class="fbody"><div class="finner">
+            <div class="note blue">A HibouPay obtém um <strong>Bearer Token</strong> via OAuth 2.0 antes de qualquer chamada. Renovado automaticamente em cache. Cada request também exige um <strong>IdempotencyKey</strong> único (GUID) para evitar duplicatas.</div>
+            <div class="dtable">
+              <div class="dtable-head">Headers obrigatórios em todas as chamadas</div>
+              <div class="drow"><div class="dkey">Authorization</div><div class="dval">Bearer {token}</div><div class="dbadge auto">Auto</div></div>
+              <div class="drow"><div class="dkey">IdempotencyKey</div><div class="dval">GUID único por chamada</div><div class="dbadge req">Obrig.</div></div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1 TERMO LGPD -->
+    <div class="fstep" onclick="toggleStep(this)">
+      <div class="fstep-left"><div class="fstep-num">1</div><div class="fstep-line"></div></div>
+      <div class="fstep-right">
+        <div class="fcard">
+          <div class="fcard-head">
+            <div class="fcard-left">
+              <div class="fcard-icon">📋</div>
+              <div><div class="fcard-title">Termo de Autorização LGPD</div><div class="fcard-sub">Checkbox no checkout · Obrigatório por lei</div></div>
+            </div>
+            <button class="fcard-toggle">▼</button>
+          </div>
+          <div class="fbody"><div class="finner">
+            <p style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:14px">Antes de qualquer consulta à DATAPREV, o trabalhador precisa assinar o Termo de Autorização de consulta de vínculos empregatícios. Aparece como um <strong style="color:var(--text)">checkbox no checkout</strong> ao selecionar HibouPay.</p>
+            <div class="note orange"><strong>⚖️ Base legal:</strong> LGPD (Lei 13.709/2018). Sem autorização válida, a API de consulta de vínculos não pode ser acionada. A autorização vale <strong>30 dias</strong> e a consulta pode ser feita em até <strong>45 dias</strong> após a assinatura.</div>
+            <div class="vtex-inline-tag">
+              <span class="vtx-chip">🛒 VTEX</span>
+              O termo aparece como <strong>checkbox nativo no checkout VTEX</strong> ao selecionar HibouPay como pagamento. O Payment Provider é acionado automaticamente pela plataforma.
+            </div>
+            <div class="dtable" style="margin-top:12px">
+              <div class="dtable-head">O que precisa ser armazenado pela HibouPay</div>
+              <div class="drow"><div class="dkey">nsuAutorizacaoDigital</div><div class="dval">NSU gerado no aceite — usado nas consultas à DATAPREV</div><div class="dbadge auto">Gerado</div></div>
+              <div class="drow"><div class="dkey">Data / Hora / IP</div><div class="dval">Rastreabilidade para auditoria da BMP/DATAPREV</div><div class="dbadge req">Obrig.</div></div>
+              <div class="drow"><div class="dkey">Meio de aceite</div><div class="dval">Checkbox eletrônico</div><div class="dbadge auto">Auto</div></div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2 CONSULTA VINCULOS -->
+    <div class="fstep" onclick="toggleStep(this)">
+      <div class="fstep-left"><div class="fstep-num">2</div><div class="fstep-line"></div></div>
+      <div class="fstep-right">
+        <div class="fcard">
+          <div class="fcard-head">
+            <div class="fcard-left">
+              <div class="fcard-icon">🔗</div>
+              <div><div class="fcard-title">Consulta de Vínculos</div><div class="fcard-sub">DATAPREV via BMP · 2 chamadas assíncronas</div></div>
+            </div>
+            <button class="fcard-toggle">▼</button>
+          </div>
+          <div class="fbody"><div class="finner">
+            <p style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:14px">Com o termo assinado, a HibouPay faz <strong style="color:var(--text)">duas chamadas à BMP</strong> que consulta a DATAPREV. As respostas chegam de forma <strong style="color:var(--text)">assíncrona via callback</strong>.</p>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+              <div class="dtable">
+                <div class="dtable-head">2a · Listar vínculos</div>
+                <div class="drow"><div class="dkey">cpfTrabalhador</div><div class="dval">CPF do cliente</div><div class="dbadge req">Obrig.</div></div>
+                <div class="drow"><div class="dkey">nsuAutorizacaoDigital</div><div class="dval">NSU do termo assinado</div><div class="dbadge req">Obrig.</div></div>
+                <div class="drow"><div class="dkey">consultaCacheada</div><div class="dval">false = consulta direto DATAPREV</div><div class="dbadge opt">Opt.</div></div>
+              </div>
+              <div class="dtable">
+                <div class="dtable-head">2b · Detalhe do vínculo</div>
+                <div class="drow"><div class="dkey">matricula</div><div class="dval">Retornada na etapa 2a</div><div class="dbadge auto">Callback</div></div>
+                <div class="drow"><div class="dkey">numeroInscricaoEmpregador</div><div class="dval">CNPJ do empregador</div><div class="dbadge auto">Callback</div></div>
+                <div class="drow"><div class="dkey">codigoInscricaoEmpregador</div><div class="dval">1=CNPJ / 2=CPF</div><div class="dbadge auto">Callback</div></div>
+              </div>
+            </div>
+
+            <div class="note green"><strong>✅ O que a DATAPREV devolve:</strong> nome, data de nascimento, sexo, salário, <strong>margem disponível</strong>, base de cálculo da margem, elegibilidade do vínculo e dados do empregador. Esses dados alimentam a simulação.</div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3 SIMULAÇÃO -->
+    <div class="fstep" onclick="toggleStep(this)">
+      <div class="fstep-left"><div class="fstep-num">3</div><div class="fstep-line"></div></div>
+      <div class="fstep-right">
+        <div class="fcard">
+          <div class="fcard-head">
+            <div class="fcard-left">
+              <div class="fcard-icon">📊</div>
+              <div><div class="fcard-title">Simulação CDC</div><div class="fcard-sub">Multiparcelamento ou Detalhada · Limite = margem disponível</div></div>
+            </div>
+            <button class="fcard-toggle">▼</button>
+          </div>
+          <div class="fbody"><div class="finner">
+            <div class="note blue" style="margin-bottom:14px"><strong>Conexão com etapa anterior:</strong> a <strong>margem disponível</strong> retornada pela DATAPREV define o valor máximo que pode ser simulado. A parcela não pode exceder a margem mensal do trabalhador.</div>
+            <div class="vtex-inline-tag">
+              <span class="vtx-chip">🛒 VTEX</span>
+              O <strong>valor do pedido</strong> vem diretamente do <code>orderForm</code> VTEX — já está preenchido quando o cliente chega na tela de pagamento.
+            </div>
+            <div class="pill-section">
+              <div class="pill-lbl">Enviado para BMP</div>
+              <div class="pills">
+                <div class="pill auto"><div class="pdot"></div>Valor do pedido<div class="ptip">Vem do orderForm VTEX automaticamente.</div></div>
+                <div class="pill req"><div class="pdot"></div>Prazo (meses)<div class="ptip">Cliente escolhe na tela: 6x, 12x, 18x, 24x...</div></div>
+                <div class="pill req"><div class="pdot"></div>Tipo de pessoa<div class="ptip">1 = PF (trabalhador CLT), 2 = PJ</div></div>
+                <div class="pill auto"><div class="pdot"></div>% Juros negociado<div class="ptip">Taxa configurada na HibouPay com a BMP. Não é preenchida pelo usuário.</div></div>
+                <div class="pill opt"><div class="pdot"></div>Dias acréscimo 1ª parcela<div class="ptip">Ajusta o vencimento padrão (mesmo dia, mês seguinte).</div></div>
+              </div>
+            </div>
+            <div class="pill-section">
+              <div class="pill-lbl">A BMP devolve</div>
+              <div class="pills">
+                <div class="pill calc"><div class="pdot"></div>Valor da parcela<div class="ptip">Calculado pela BMP. Deve ser ≤ margem disponível do trabalhador.</div></div>
+                <div class="pill calc"><div class="pdot"></div>IOF total e %<div class="ptip">Imposto sobre Operações Financeiras. Obrigatório na contratação.</div></div>
+                <div class="pill calc"><div class="pdot"></div>CET mensal/anual<div class="ptip">Custo Efetivo Total. Deve ser exibido ao consumidor por lei.</div></div>
+                <div class="pill calc"><div class="pdot"></div>Taxa mensal/anual<div class="ptip">Taxas efetivas da operação.</div></div>
+                <div class="pill calc"><div class="pdot"></div>Data 1ª parcela<div class="ptip">Data exata do primeiro desconto em folha.</div></div>
+              </div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 ONBOARDING -->
+    <div class="fstep" onclick="toggleStep(this)">
+      <div class="fstep-left"><div class="fstep-num">4</div><div class="fstep-line"></div></div>
+      <div class="fstep-right">
+        <div class="fcard">
+          <div class="fcard-head">
+            <div class="fcard-left">
+              <div class="fcard-icon">🧾</div>
+              <div><div class="fcard-title">Onboarding</div><div class="fcard-sub">Cadastro cliente + seller + endereços</div></div>
+            </div>
+            <button class="fcard-toggle">▼</button>
+          </div>
+          <div class="fbody"><div class="finner">
+            <div class="note green" style="margin-bottom:14px"><strong>💡 Boa notícia:</strong> muitos dados pessoais (nome, data nascimento, sexo) já vieram da DATAPREV na etapa 2b. O onboarding fica mais leve.</div>
+            <div class="dtable">
+              <div class="dtable-head">Cadastro do Cliente PF — POST /Pessoa/Salvar</div>
+              <div class="drow"><div class="dkey">Nome</div><div class="dval">Nome completo</div><div class="dbadge auto">DATAPREV</div></div>
+              <div class="drow"><div class="dkey">CPF</div><div class="dval">DocumentoFederal</div><div class="dbadge req">Usuário</div></div>
+              <div class="drow"><div class="dkey">Email</div><div class="dval">E-mail de contato</div><div class="dbadge auto">Checkout</div></div>
+              <div class="drow"><div class="dkey">TelefoneCelular</div><div class="dval">Celular com DDD</div><div class="dbadge req">Usuário</div></div>
+              <div class="drow"><div class="dkey">RG + Órgão + UF + Data</div><div class="dval">Documento de identidade</div><div class="dbadge req">Usuário</div></div>
+              <div class="drow"><div class="dkey">Data nascimento</div><div class="dval">dtNasc</div><div class="dbadge auto">DATAPREV</div></div>
+              <div class="drow"><div class="dkey">Sexo / Nacionalidade / Cidade natal</div><div class="dval">Dados pessoais</div><div class="dbadge auto">DATAPREV</div></div>
+            </div>
+            <div class="dtable" style="margin-top:10px">
+              <div class="dtable-head">Endereço — POST /Pessoa/SalvarEndereco</div>
+              <div class="drow"><div class="dkey">CEP + Logradouro + Cidade + UF</div><div class="dval">Endereço completo</div><div class="dbadge auto">Checkout VTEX</div></div>
+            </div>
+            <div class="vtex-inline-tag" style="margin-top:10px">
+              <span class="vtx-chip">🛒 VTEX</span>
+              <strong>Email e endereço completo</strong> (CEP, logradouro, cidade, UF) vêm do <code>orderForm</code> VTEX automaticamente — zero redigitação pelo cliente.
+            </div>
+            <div class="note blue" style="margin-top:8px">O cadastro da <strong>loja (HibouPay como seller/correspondente)</strong> é feito uma única vez no setup — não se repete a cada venda.</div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5 CONTRATAÇÃO -->
+    <div class="fstep" onclick="toggleStep(this)">
+      <div class="fstep-left"><div class="fstep-num">5</div><div class="fstep-line"></div></div>
+      <div class="fstep-right">
+        <div class="fcard">
+          <div class="fcard-head">
+            <div class="fcard-left">
+              <div class="fcard-icon">📝</div>
+              <div><div class="fcard-title">Contratação</div><div class="fcard-sub">Geração do contrato + instrução de Split</div></div>
+            </div>
+            <button class="fcard-toggle">▼</button>
+          </div>
+          <div class="fbody"><div class="finner">
+            <div class="dtable">
+              <div class="dtable-head">POST /Proposta/IncluirManualSimplificado</div>
+              <div class="drow"><div class="dkey">codigoOperacao</div><div class="dval">ID da venda (ex: paymentId VTEX)</div><div class="dbadge auto">Sistema</div></div>
+              <div class="drow"><div class="dkey">documentoCliente</div><div class="dval">CPF do trabalhador</div><div class="dbadge auto">Onboarding</div></div>
+              <div class="drow"><div class="dkey">documentoParceiroCorrespondente</div><div class="dval">CNPJ da HibouPay</div><div class="dbadge auto">Config fixa</div></div>
+              <div class="drow"><div class="dkey">vlrSolicitado + prazo</div><div class="dval">Valor e parcelas confirmados</div><div class="dbadge auto">Simulação</div></div>
+              <div class="drow"><div class="dkey">percJurosNegociado + vlrIOF + percIOF</div><div class="dval">Todos da simulação</div><div class="dbadge auto">Simulação</div></div>
+              <div class="drow"><div class="dkey">vlrParcela + dtPrimeiroVencto</div><div class="dval">Calculados na simulação</div><div class="dbadge auto">Simulação</div></div>
+              <div class="drow"><div class="dkey">Dados bancários conta receptora</div><div class="dval">Conta da HibouPay</div><div class="dbadge auto">Config fixa</div></div>
+              <div class="drow"><div class="dkey">propostaLancamentos (split)</div><div class="dval">Instrução de divisão do valor → ver seção Split</div><div class="dbadge auto">Config fixa</div></div>
+            </div>
+            <div class="note blue" style="margin-top:10px">O response retorna o <strong>codigoProposta (GUID)</strong> — deve ser armazenado pois é usado em todas as etapas seguintes.</div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6 ASSINATURA -->
+    <div class="fstep" onclick="toggleStep(this)">
+      <div class="fstep-left"><div class="fstep-num">6</div><div class="fstep-line"></div></div>
+      <div class="fstep-right">
+        <div class="fcard">
+          <div class="fcard-head">
+            <div class="fcard-left">
+              <div class="fcard-icon">✍️</div>
+              <div><div class="fcard-title">Assinatura da CCB</div><div class="fcard-sub">Eletrônica / Relogon / Certificadora</div></div>
+            </div>
+            <button class="fcard-toggle">▼</button>
+          </div>
+          <div class="fbody"><div class="finner">
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px">
+              <div class="note blue" style="margin:0;text-align:center"><div style="font-size:18px;margin-bottom:6px">📧</div><strong>Eletrônica</strong><br><span style="font-size:11px">Link por e-mail, WhatsApp ou SMS</span></div>
+              <div class="note blue" style="margin:0;text-align:center"><div style="font-size:18px;margin-bottom:6px">🔄</div><strong>Relogon</strong><br><span style="font-size:11px">Assinatura no backend — cliente autenticado</span></div>
+              <div class="note blue" style="margin:0;text-align:center"><div style="font-size:18px;margin-bottom:6px">🔏</div><strong>Certificadora</strong><br><span style="font-size:11px">ClickSign, Finaxblue etc.</span></div>
+            </div>
+            <div class="dtable">
+              <div class="dtable-head">Dados necessários (Eletrônica)</div>
+              <div class="drow"><div class="dkey">nome / email / documento</div><div class="dval">Dados do assinante</div><div class="dbadge auto">Onboarding</div></div>
+              <div class="drow"><div class="dkey">telefoneCelular</div><div class="dval">Para envio do link/token</div><div class="dbadge auto">Onboarding</div></div>
+              <div class="drow"><div class="dkey">notificarPorWhatsApp/Email/SMS</div><div class="dval">Canal de envio (ao menos 1)</div><div class="dbadge req">Config</div></div>
+              <div class="drow"><div class="dkey">dtLimiteAssinatura</div><div class="dval">Prazo máximo para assinar</div><div class="dbadge req">Obrig.</div></div>
+              <div class="drow"><div class="dkey">codigoProposta</div><div class="dval">GUID retornado na contratação</div><div class="dbadge auto">Etapa 5</div></div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7 LIBERAÇÃO -->
+    <div class="fstep" onclick="toggleStep(this)">
+      <div class="fstep-left"><div class="fstep-num">7</div><div class="fstep-line"></div></div>
+      <div class="fstep-right">
+        <div class="fcard">
+          <div class="fcard-head">
+            <div class="fcard-left">
+              <div class="fcard-icon">🚀</div>
+              <div><div class="fcard-title">Liberação &amp; Desembolso</div><div class="fcard-sub">Acionado pelo callback status 6 (Finalizada)</div></div>
+            </div>
+            <button class="fcard-toggle">▼</button>
+          </div>
+          <div class="fbody"><div class="finner">
+            <p style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:12px">Quando a BMP notifica <strong style="color:var(--text)">status 6 (Finalizada)</strong> via callback, a HibouPay chama o endpoint de liberação. A BMP processa o pagamento e executa o Split automaticamente.</p>
+            <div class="dtable">
+              <div class="dtable-head">POST /Proposta/Liberar</div>
+              <div class="drow"><div class="dkey">codigoProposta</div><div class="dval">GUID da proposta (ou codigoOperacao)</div><div class="dbadge auto">Armazenado</div></div>
+            </div>
+            <div class="note green" style="margin-top:10px">Após liberar, a BMP envia <strong>callback status 9 (Paga)</strong>. A HibouPay confirma o pagamento no VTEX Gateway e o Split é executado — lojista recebe automaticamente.</div>
+            <div class="vtex-inline-tag" style="margin-top:8px">
+              <span class="vtx-chip">🛒 VTEX</span>
+              A HibouPay chama o <strong>VTEX Gateway callback</strong> com status <code>approved</code> — o pedido é finalizado automaticamente na plataforma e o lojista vê a venda confirmada no painel VTEX.
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /flow-list -->
+</div>
+</div>
+
+<!-- ═══ SPLIT ═══ -->
+<div id="split">
+<div class="section">
+  <div class="reveal">
+    <div class="sec-label">A grande dúvida</div>
+    <h2 class="sec-title">Como o dinheiro<br>chega ao lojista?</h2>
+    <p class="sec-sub">O Split é a instrução automática que divide o crédito liberado entre múltiplos destinatários — sem transferência manual.</p>
+  </div>
+
+  <div class="split-hero reveal">
+    <div class="split-title">Entendendo o Split 💸</div>
+    <p class="split-intro">O objeto <code style="background:var(--surface2);padding:2px 8px;border-radius:6px;font-size:13px">propostaLancamentos</code> é enviado na contratação e instrui a BMP a dividir automaticamente o valor creditado entre os destinatários configurados.</p>
+
+    <div style="font-size:12px;color:var(--text3);text-align:center;margin:0 0 10px">Exemplo: venda de R$ 3.000</div>
+    <div class="split-diagram">
+      <div class="split-box src">
+        <div class="split-name">🏦 BMP libera</div>
+        <div class="split-amount">R$ 3.000</div>
+        <div class="split-desc">Crédito aprovado e desembolsado após assinatura</div>
+      </div>
+      <div class="split-mid">
+        <div class="split-mid-icon">⚡</div>
+        <div class="split-mid-lbl">Split auto</div>
+        <div style="font-size:20px">→</div>
+      </div>
+      <div class="split-dst-stack">
+        <div class="split-box dst-lojista">
+          <div class="split-name">🛍️ Lojista recebe</div>
+          <div class="split-amount">R$ 2.700</div>
+          <div class="split-desc">Via TED ou Boleto para conta cadastrada</div>
+        </div>
+        <div class="split-box dst-hibou">
+          <div class="split-name">🦉 HibouPay retém</div>
+          <div class="split-amount">R$ 300</div>
+          <div class="split-desc">Comissão / taxa do serviço</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="split-3points" style="margin-top:32px">
+      <div class="sp3">
+        <div class="sp3-num">01</div>
+        <strong>Configurado uma vez</strong>
+        <span>Dados bancários do lojista são configurados na HibouPay e enviados automaticamente em toda nova operação.</span>
+      </div>
+      <div class="sp3">
+        <div class="sp3-num">02</div>
+        <strong>Executado pela BMP</strong>
+        <span>A BMP faz a divisão e a transferência. A HibouPay só instrui — não toca no dinheiro diretamente.</span>
+      </div>
+      <div class="sp3">
+        <div class="sp3-num">03</div>
+        <strong>Pode ter múltiplos</strong>
+        <span>É possível ter vários destinatários no mesmo split: lojista, HibouPay, fundo, etc.</span>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ SELLER ═══ -->
+<div id="seller">
+<div class="section">
+  <div class="reveal">
+    <div class="sec-label">Dúvida dos sócios</div>
+    <h2 class="sec-title">O seller precisa<br>assinar algo?</h2>
+  </div>
+  <div class="reveal">
+    <div class="qa-list">
+      <div class="qa-item">
+        <div class="qa-ic yes">✓</div>
+        <div class="qa-txt"><strong>Contrato comercial com a HibouPay — uma única vez</strong><span>O seller assina um contrato ao se tornar parceiro. Define comissões, prazo de repasse e condições do split.</span></div>
+      </div>
+      <div class="qa-item">
+        <div class="qa-ic once">①</div>
+        <div class="qa-txt"><strong>Cadastro de CNPJ e dados bancários — uma única vez</strong><span>Feito no setup inicial. A conta bancária para receber o split é configurada na HibouPay e enviada automaticamente à BMP em toda operação.</span></div>
+      </div>
+      <div class="qa-item">
+        <div class="qa-ic no">✗</div>
+        <div class="qa-txt"><strong>Assinar documentos por venda — NÃO</strong><span>O seller não assina nada nas transações individuais. Quem assina a CCB é apenas o trabalhador (tomador do crédito).</span></div>
+      </div>
+      <div class="qa-item">
+        <div class="qa-ic no">✗</div>
+        <div class="qa-txt"><strong>Interagir com a BMP diretamente — NÃO</strong><span>O seller não tem acesso à BMP. A HibouPay é a interface entre o seller, o checkout VTEX e a BMP. Transparente para o lojista.</span></div>
+      </div>
+      <div class="qa-item">
+        <div class="qa-ic yes">✓</div>
+        <div class="qa-txt"><strong>Receber automaticamente via Split — SIM</strong><span>Após aprovação e assinatura do trabalhador, o valor cai na conta do seller via TED ou Boleto — sem ação da parte dele.</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ CALLBACKS ═══ -->
+<div id="callbacks">
+<div class="section">
+  <div class="reveal">
+    <div class="sec-label">Sistema de notificações</div>
+    <h2 class="sec-title">Status da BMP<br>e o que fazer</h2>
+    <p class="sec-sub">A BMP notifica a HibouPay via callback a cada mudança de status. Dois deles exigem ação imediata.</p>
+  </div>
+  <div class="cb-grid reveal">
+    <div class="cb-card"><div class="cb-id">Status 0</div><div class="cb-status">Em Digitação</div><div class="cb-desc">Proposta criada. Aguardar.</div></div>
+    <div class="cb-card"><div class="cb-id">Status 1</div><div class="cb-status">Em Análise</div><div class="cb-desc">BMP analisando crédito.</div></div>
+    <div class="cb-card ok"><div class="cb-id">Status 2</div><div class="cb-status">✓ Aprovada</div><div class="cb-desc">Crédito aprovado. Aguardar assinatura.</div></div>
+    <div class="cb-card err"><div class="cb-id">Status 3</div><div class="cb-status">✗ Recusada</div><div class="cb-desc">Negar pagamento no VTEX.</div></div>
+    <div class="cb-card err"><div class="cb-id">Status 4</div><div class="cb-status">✗ Cancelada</div><div class="cb-desc">Negar pagamento no VTEX.</div></div>
+    <div class="cb-card warn"><div class="cb-id">Status 5</div><div class="cb-status">⚠ Pendente</div><div class="cb-desc">Intervenção manual necessária.</div></div>
+    <div class="cb-card action"><div class="cb-id">Status 6 ⚡</div><div class="cb-status">Finalizada</div><div class="cb-desc">Assinatura concluída.</div><div class="cb-act">→ Chamar /Proposta/Liberar</div></div>
+    <div class="cb-card"><div class="cb-id">Status 7</div><div class="cb-status">Conferida</div><div class="cb-desc">Conferida pela formalização.</div></div>
+    <div class="cb-card ok"><div class="cb-id">Status 8</div><div class="cb-status">Liberada</div><div class="cb-desc">Aguardar desembolso.</div></div>
+    <div class="cb-card action"><div class="cb-id">Status 9 ⚡</div><div class="cb-status">✓ Paga</div><div class="cb-desc">Split executado. Lojista recebeu.</div><div class="cb-act">→ Confirmar VTEX Gateway</div></div>
+    <div class="cb-card"><div class="cb-id">Status 10</div><div class="cb-status">Cedida</div><div class="cb-desc">Cessão ao fundo (Titan). Informativo.</div></div>
+    <div class="cb-card warn"><div class="cb-id">Status 11 ⚠</div><div class="cb-status">Pend. Pagamento</div><div class="cb-desc">Dados bancários inválidos.</div><div class="cb-act">→ Endpoint 44</div></div>
+  </div>
+</div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <svg class="footer-logo" viewBox="120 270 1180 400" xmlns="http://www.w3.org/2000/svg" aria-label="HibouPay">
+  <g transform="translate(0,853) scale(0.1,-0.1)" class="logo-paths">
+    <path d="M1820 5025 c0 -283 1 -515 3 -515 2 0 39 20 83 45 111 64 212 104 339 135 l110 27 3 379 c1 208 0 394 -3 412 l-6 32 -264 0 -265 0 0 -515z"/>
+    <path d="M3080 5116 l0 -423 93 -17 c189 -33 213 -36 324 -36 l113 0 0 450 0 450 -265 0 -265 0 0 -424z"/>
+    <path d="M4345 5043 c-39 -10 -75 -44 -86 -83 -15 -48 -6 -81 30 -123 27 -29 34 -32 89 -32 50 0 65 4 86 24 65 62 52 162 -28 200 -43 21 -54 23 -91 14z"/>
+    <path d="M4680 4430 l0 -570 94 0 c101 0 106 3 106 57 l0 25 33 -24 c91 -70 188 -95 304 -77 132 20 220 84 279 203 32 65 36 85 41 172 9 164 -20 260 -104 354 -28 32 -69 62 -111 82 -63 31 -73 33 -172 33 -118 -1 -167 -16 -234 -75 l-36 -32 0 211 0 211 -100 0 -100 0 0 -570z m529 66 c79 -41 121 -122 121 -233 0 -95 -29 -166 -84 -208 -112 -85 -282 -52 -344 66 -20 39 -23 56 -20 144 2 77 8 109 23 139 24 44 87 94 136 107 44 10 133 3 168 -15z"/>
+    <path d="M7875 4948 c-3 -7 -4 -256 -3 -553 l3 -540 108 -3 107 -3 0 161 0 160 129 0 c304 0 448 56 525 205 30 58 31 65 31 185 0 116 -2 129 -27 181 -58 118 -172 188 -338 208 -124 16 -529 15 -535 -1z m570 -192 c84 -36 115 -88 115 -191 0 -81 -25 -135 -78 -170 -53 -35 -120 -46 -262 -43 l-125 3 -3 200 c-1 110 0 206 3 213 8 22 295 12 350 -12z"/>
+    <path d="M5935 4676 c-242 -59 -372 -287 -307 -536 35 -132 127 -228 265 -278 62 -23 87 -26 177 -25 197 1 325 76 402 233 28 56 33 78 36 161 8 184 -60 315 -210 403 -90 52 -246 71 -363 42z m230 -185 c89 -41 138 -124 138 -234 0 -55 -5 -78 -29 -124 -41 -80 -100 -116 -199 -121 -62 -4 -79 0 -123 22 -64 32 -107 89 -123 160 -38 171 68 316 231 316 42 0 79 -7 105 -19z"/>
+    <path d="M9116 4664 c-62 -15 -166 -62 -205 -93 l-24 -19 53 -61 c48 -55 55 -60 69 -47 9 8 43 27 76 42 86 40 211 45 274 12 59 -30 83 -65 89 -127 2 -28 3 -51 1 -51 -2 0 -36 7 -74 15 -88 19 -244 19 -313 1 -139 -37 -212 -123 -212 -249 1 -106 50 -178 157 -228 40 -19 66 -23 158 -23 126 -1 196 17 257 65 l37 29 3 -38 3 -37 98 -3 98 -3 -3 298 c-3 290 -4 299 -26 343 -32 61 -77 107 -136 137 -99 50 -260 66 -380 37z m283 -461 l51 -16 0 -62 c0 -54 -3 -64 -27 -87 -46 -42 -94 -61 -170 -66 -60 -4 -79 -1 -118 18 -99 48 -101 160 -3 209 55 27 190 29 267 4z"/>
+    <path d="M4278 4268 c-2 -222 -2 -405 -1 -408 0 -3 46 -4 102 -2 l101 3 0 405 0 404 -100 0 -100 0 -2 -402z"/>
+    <path d="M6610 4412 c0 -144 5 -284 11 -317 22 -118 72 -184 179 -234 47 -22 68 -26 150 -26 105 1 158 18 230 75 42 33 48 36 47 18 0 -7 1 -27 1 -44 l2 -31 93 1 92 2 3 407 2 407 -104 0 -105 0 -3 -274 c-3 -260 -4 -276 -24 -303 -52 -70 -146 -102 -233 -79 -59 15 -85 36 -112 88 -17 34 -19 62 -19 303 l0 265 -105 0 -105 0 0 -258z"/>
+    <path d="M9696 4633 c-3 -3 78 -171 180 -374 101 -203 184 -373 184 -379 0 -6 -23 -65 -51 -133 -28 -67 -60 -143 -70 -169 l-19 -48 108 0 107 0 49 123 c27 67 66 163 87 212 21 50 88 214 150 365 62 151 123 300 136 330 12 30 23 60 23 65 0 9 -207 11 -215 3 -2 -2 -40 -100 -84 -218 -45 -118 -90 -234 -100 -258 l-18 -43 -122 258 c-68 142 -128 261 -135 266 -12 8 -202 8 -210 0z"/>
+    <path d="M2242 4195 c-141 -48 -255 -117 -354 -215 l-68 -66 0 -272 0 -272 268 2 267 3 2 423 3 422 -23 0 c-12 0 -55 -12 -95 -25z"/>
+    <path d="M3080 3791 l0 -421 265 0 265 0 0 416 0 416 -22 -6 c-73 -22 -322 -16 -475 11 l-33 5 0 -421z"/>
+  </g>
+  <path
+    d="M 172 415 C 185 415 188 385 198 385 C 208 385 212 435 260 435 C 300 435 305 385 322 385 C 340 385 345 415 470 415"
+    stroke="#0061f1" stroke-width="38" stroke-linecap="round" fill="none" opacity="0.4"/>
+</svg>
+  <p>Fluxo CDC Consignado Privado · <strong>HibouPay × BMP</strong> · Documento interno</p>
+  <p style="margin-top:6px">BMP bancarizadora · Cessão ao fundo Titan</p>
+</footer>
+
+<script>
+// ─── THEME ───
+let theme = localStorage.getItem('hbTheme') || 'dark';
+applyTheme(theme);
+function applyTheme(t){
+  theme = t;
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('themeBtn').textContent = t === 'dark' ? '🌙' : '☀️';
+  localStorage.setItem('hbTheme', t);
+}
+function toggleTheme(){ applyTheme(theme === 'dark' ? 'light' : 'dark') }
+
+// ─── PROGRESS + NAV ───
+const sections = ['hero','atores','vtex','fluxo','split','seller','callbacks'];
+window.addEventListener('scroll', () => {
+  const h = document.documentElement.scrollHeight - window.innerHeight;
+  document.getElementById('progress').style.width = (window.scrollY / h * 100) + '%';
+  let cur = 'hero';
+  sections.forEach(id => {
+    const el = document.getElementById(id);
+    if(el && el.getBoundingClientRect().top < 140) cur = id;
+  });
+  document.querySelectorAll('.nav-item').forEach(ni => {
+    ni.classList.toggle('active', ni.getAttribute('data-sec') === cur || ni.textContent.toLowerCase().includes(cur.slice(0,4)));
+  });
+});
+
+function scrollTo(id){
+  const el = document.getElementById(id);
+  if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
+}
+document.querySelectorAll('.nav-item').forEach(btn => {
+  const txt = btn.textContent.trim();
+  const map = {'Início':'hero','Atores':'atores','VTEX':'vtex','Fluxo':'fluxo','Split':'split','Seller':'seller','Status':'callbacks'};
+  if(map[txt]) btn.onclick = () => scrollTo(map[txt]);
+});
+document.querySelectorAll('.btn').forEach(b => {
+  const href = b.getAttribute('onclick');
+  if(!href && b.textContent.includes('fluxo')) b.onclick = () => scrollTo('fluxo');
+  if(!href && b.textContent.includes('Split')) b.onclick = () => scrollTo('split');
+});
+
+// ─── REVEAL ───
+const obs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if(e.isIntersecting){ e.target.classList.add('visible'); obs.unobserve(e.target) }});
+}, {threshold: .1});
+document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
+
+// ─── FLOW STEPS ───
+function toggleStep(el){
+  const isOpen = el.classList.contains('open');
+  document.querySelectorAll('.fstep').forEach(s => s.classList.remove('open'));
+  if(!isOpen) el.classList.add('open');
+}
+
+// ─── DEMO SPEED ───
+const speeds = [1600, 900, 400];
+let speedIdx = 1;
+function setSpeed(i){
+  speedIdx = i;
+  document.querySelectorAll('.speed-dot').forEach((d,j) => d.classList.toggle('on', j === i));
+}
+
+// ─── DEMO ANIMATION ───
+const steps = [
+  {msg:'📋 Trabalhador aceita o Termo de Autorização LGPD no checkout...', hi:false},
+  {msg:'🔗 HibouPay consulta vínculos empregatícios na DATAPREV via BMP...', hi:false},
+  {msg:'📊 Margem disponível confirmada. Simulando parcelas CDC...', hi:false},
+  {msg:'🧾 Dados do trabalhador cadastrados na BMP (onboarding)...', hi:false},
+  {msg:'📝 Contrato gerado com instrução de Split configurada...', hi:false},
+  {msg:'✍️ Trabalhador assina a CCB eletronicamente...', hi:false},
+  {msg:'💸 BMP executa o Split — lojista recebe automaticamente!', hi:true},
+  {msg:'✅ Pagamento confirmado no VTEX. Pedido aprovado!', hi:true},
+];
+
+let running = false, demoTimer = null;
+async function playDemo(){
+  if(running) return;
+  running = true;
+  const btn = document.getElementById('dPlay');
+  btn.disabled = true; btn.textContent = 'Simulando...';
+  for(let i = 0; i < steps.length; i++){
+    const nc = document.getElementById('n'+i);
+    if(nc) nc.classList.add('active');
+    const prev = document.getElementById('c'+(i-1));
+    if(prev){ prev.classList.add('flow'); await sleep(300); }
+    const msg = document.getElementById('dMsg');
+    msg.textContent = steps[i].msg;
+    msg.className = 'demo-msg' + (steps[i].hi ? ' hi' : '');
+    await sleep(speeds[speedIdx]);
+    if(nc){ nc.classList.remove('active'); nc.classList.add('done'); }
+  }
+  document.getElementById('dMsg').textContent = '🎉 Completo! Lojista recebeu via Split.';
+  document.getElementById('dMsg').className = 'demo-msg hi';
+  btn.textContent = '✓ Concluído'; running = false;
+}
+function resetDemo(){
+  running = false; clearTimeout(demoTimer);
+  document.getElementById('dMsg').textContent = 'Pronto para simular';
+  document.getElementById('dMsg').className = 'demo-msg';
+  const btn = document.getElementById('dPlay');
+  btn.disabled = false; btn.textContent = '▶ Iniciar simulação';
+  for(let i=0;i<8;i++){
+    const c=document.getElementById('n'+i);
+    if(c){c.classList.remove('active','done')}
+  }
+  for(let i=0;i<7;i++){
+    const c=document.getElementById('c'+i);
+    if(c) c.classList.remove('flow');
+  }
+}
+function sleep(ms){ return new Promise(r=>{ demoTimer=setTimeout(r,ms) }) }
+</script>
+</body>
+</html>
